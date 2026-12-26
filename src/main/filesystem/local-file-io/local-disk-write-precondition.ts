@@ -15,6 +15,7 @@ import { open, readlink, realpath, stat, writeFile, type FileHandle } from 'node
 import { basename, dirname, isAbsolute, join, normalize, resolve } from 'node:path'
 import { runKeyedSerializedOperation } from '../../../shared/concurrency/keyed-serialized-operations'
 import { serializedParentDirectoryKey } from '../destination-serialized-local-rename'
+import { ensureDirectory } from '../ensure-directory'
 import { windowsFsPath } from '../../wsl/filesystem/wsl-unc-drive-fs-path'
 import {
   assertLocalWriteTargetIsRegularFile,
@@ -24,6 +25,7 @@ import {
 } from './local-regular-file-read'
 import { isBinaryBuffer } from '../../../shared/file-preview/binary-buffer'
 import { diskSignatureOfUtf8 } from './utf8-disk-signature'
+import { diskSignatureOfUtf16Text } from './utf16-disk-signature'
 
 /** Reads the file the writer is about to replace and reports why it no longer matches the baseline. */
 export async function checkLocalDiskWritePrecondition(
@@ -45,9 +47,13 @@ export async function checkLocalDiskWritePrecondition(
   try {
     const written = Buffer.from(content, 'utf8')
     const expectedLength = diskBaselineSignatureLength(precondition.expectedSignature)
+    // Decoding drops the UTF-16 BOM, so it isn't part of the expected length.
+    const bomBytes = precondition.decodeUtf16Bom ? 2 : 0
     // Impossible decoded lengths reject before reading large files.
     const baselineFits =
-      expectedLength !== null && utf8ByteSizeCanDecodeToLength(stats.size, expectedLength)
+      expectedLength !== null &&
+      (utf8ByteSizeCanDecodeToLength(stats.size, expectedLength) ||
+        utf8ByteSizeCanDecodeToLength(stats.size - bomBytes, expectedLength))
     if (!baselineFits && stats.size !== written.length) {
       return 'changed'
     }
@@ -55,7 +61,7 @@ export async function checkLocalDiskWritePrecondition(
     try {
       buffer = await readLocalFileBounded(
         handle,
-        Math.max(baselineFits ? expectedLength * 3 : 0, written.length),
+        Math.max(baselineFits ? expectedLength * 3 + bomBytes : 0, written.length),
         stats.size
       )
     } catch (error) {
@@ -68,7 +74,13 @@ export async function checkLocalDiskWritePrecondition(
     if (buffer.equals(written)) {
       return 'identical'
     }
-    if (!baselineFits || (await diskSignatureOfUtf8(buffer)) !== precondition.expectedSignature) {
+    if (!baselineFits) {
+      return 'changed'
+    }
+    const signature =
+      (precondition.decodeUtf16Bom ? await diskSignatureOfUtf16Text(buffer) : undefined) ??
+      (await diskSignatureOfUtf8(buffer))
+    if (signature !== precondition.expectedSignature) {
       return 'changed'
     }
     // UTF-16 without a BOM can pass UTF-8 validation while containing NUL bytes.
@@ -168,17 +180,20 @@ async function createTextFileWithMode(
   return true
 }
 
-/** Serialize compare/write by canonical path then inode across IPC/runtime writers; external-process races remain possible during the read. */
+/** Serialize compare/write by canonical path then inode across IPC/runtime writers; external-process races remain possible during the read.
+ *  `beforeWrite` runs with `requestedPath` just before the write, after a guarded save's check and under its lock. */
 export async function writeLocalTextFileWithDiskPrecondition(
   requestedPath: string,
   content: string,
-  precondition: FileWriteDiskPrecondition | undefined
+  precondition: FileWriteDiskPrecondition | undefined,
+  beforeWrite?: (path: string) => Promise<void>
 ): Promise<FileWriteResult> {
   // A UNC drive-mount file opens only through its drive path; locks key on that one spelling.
   const filePath = windowsFsPath(requestedPath)
   // Unguarded writes bypass locks held by stalled guarded saves.
   if (!precondition) {
     await assertLocalWriteTargetIsRegularFile(filePath)
+    await beforeWrite?.(requestedPath)
     await writeFile(filePath, content, 'utf-8')
     return FILE_WRITE_OK
   }
@@ -191,6 +206,11 @@ export async function writeLocalTextFileWithDiskPrecondition(
       return { ok: false, diskConflict }
     }
     await assertLocalWriteTargetIsRegularFile(filePath)
+    await beforeWrite?.(requestedPath)
+    if (precondition.allowMissing === true) {
+      // The file's folder may have been deleted with it.
+      await ensureDirectory(dirname(filePath))
+    }
     const { createMode } = precondition
     // The IPC path has no schema, so anything but plain permission bits takes the default mode.
     const created =

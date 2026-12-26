@@ -1,7 +1,8 @@
 import { realpath } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { ipcMain, type WebContents } from 'electron'
+import type { WebContents } from 'electron'
 import type { IpcHandleRegistrar } from './lazy-ipc-handle-group'
+import { translateMain } from '../i18n/main-i18n'
 import type { Store } from '../persistence/loading-store/store'
 import {
   resolveDesktopAuthorizedPath,
@@ -54,7 +55,11 @@ function kernelsOf(owner: WebContents): Map<string, NotebookKernel> {
 }
 
 // Open notebook paths select cwd/venv; project paths canonicalize to their real file.
-export function registerNotebookHandlers(store: Store, ipc: IpcHandleRegistrar = ipcMain): void {
+export function registerNotebookHandlers(
+  store: Store,
+  ipc: IpcHandleRegistrar,
+  options?: { isDisposed?: () => boolean }
+): void {
   ipc.handle(
     'notebook:listPythonEnvironments',
     async (
@@ -77,20 +82,27 @@ export function registerNotebookHandlers(store: Store, ipc: IpcHandleRegistrar =
   ipc.handle(
     'notebook:startKernel',
     async (event, args: { filePath: string; python: string }): Promise<KernelStartResult> => {
+      const closedBeforeStart = () => ({
+        status: 'failed' as const,
+        detail: translateMain(
+          'editor.notebook.errors.closedBeforeKernelStart',
+          'The notebook closed before its kernel started.'
+        )
+      })
       const owner = event.sender
-      if (owner.isDestroyed()) {
-        return { status: 'failed', detail: 'The notebook closed before its kernel started.' }
+      if (owner.isDestroyed() || options?.isDisposed?.()) {
+        return closedBeforeStart()
       }
       // Keyed by notebook so a superseded start cannot shut down or replace the newer kernel.
       const controller = startCancellations.begin(event, args.filePath)
       if (!controller) {
-        return { status: 'failed', detail: 'The notebook closed before its kernel started.' }
+        return closedBeforeStart()
       }
       try {
         // Use the real notebook folder so relative imports and data paths follow disk layout.
         const cwd = dirname(await realpath(await resolveUserNamedRegularFile(args.filePath, store)))
-        if (controller.signal.aborted || owner.isDestroyed()) {
-          return { status: 'failed', detail: 'The notebook closed before its kernel started.' }
+        if (controller.signal.aborted || owner.isDestroyed() || options?.isDisposed?.()) {
+          return closedBeforeStart()
         }
         const kernels = kernelsOf(owner)
         kernels.get(args.filePath)?.shutdown()
