@@ -361,6 +361,8 @@ export function useMobileStructuredSends(args: {
     for (const send of sends) {
       if (
         heldForCard.has(send.clientMessageId) ||
+        // A rewound chat never reaches the old reply's cursor.
+        (cursor && send.recordedCursor && cursor.epoch !== send.recordedCursor.epoch) ||
         structuredAgentSessionReadCoversSend(cursor, send.recordedCursor)
       ) {
         settled.add(send.clientMessageId)
