@@ -345,7 +345,7 @@ export function MobileNativeChatComposer({
               onRemoveFile={readOnly || editSession?.locked ? undefined : structured?.onRemoveFile}
             />
             <Animated.View style={[collapse.field, collapse.fade]}>
-              {collapsed && editable ? <InputFocusBackdrop inputRef={fieldRef} /> : null}
+              {roomBelow && editable ? <InputFocusBackdrop inputRef={fieldRef} /> : null}
               <MobileNativeChatComposerPromptSuggestionSurface
                 ref={fieldRef}
                 {...{ collapsed, fieldPlaceholder, mentionBots, draftScopeKey, onWebPaste }}
@@ -381,8 +381,8 @@ export function MobileNativeChatComposer({
                 }}
                 editable={editable}
               />
+              {roomBelow ? contextLine : null}
             </Animated.View>
-            {roomBelow ? contextLine : null}
             <View
               style={[inputStyles.actionRow, collapsed && styles.pillActionRow]}
               testID="native-chat-composer-actions"

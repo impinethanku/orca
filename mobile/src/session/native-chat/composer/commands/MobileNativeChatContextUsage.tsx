@@ -117,7 +117,7 @@ export const MobileNativeChatContextLimitLine = memo(function MobileNativeChatCo
   if (!usage || !mobileNativeChatContextNearLimit(usage)) {
     // Its empty room, one line tall at any text size.
     return (
-      <View style={styles.line} aria-hidden>
+      <View style={styles.line} aria-hidden pointerEvents="none">
         <Text style={styles.lineText}>{'\u200b'}</Text>
       </View>
     )
