@@ -279,7 +279,7 @@ export function MobileNativeChatComposer({
   // Idle and empty, the composer is one pill; focus, a draft, an attachment, an open picker or a context warning keeps it whole.
   const idle =
     composerIdle && !focused && !dictationFailed && !draftUnsaved && pickerState[0] == null
-  // A compaction clears the warning mid-read: keep its room until the composer is next used or left.
+  // A compaction clears the warning mid-read: keep its room until the composer's focus, idleness or chat changes.
   const use = `${idle}:${focused}:${draftScopeKey}`
   const [warnedUse, setWarnedUse] = useState<string | null>(null)
   const keepsContextLine =
