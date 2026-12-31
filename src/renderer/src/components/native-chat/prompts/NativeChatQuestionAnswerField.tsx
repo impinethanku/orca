@@ -112,88 +112,91 @@ export function NativeChatQuestionAnswerField({
               )
         )}
       >
-        {compact ? null : (
-          <Pencil
-            aria-hidden="true"
-            data-native-chat-question-pencil
-            className="mx-0.5 mt-0.5 size-4 shrink-0 text-muted-foreground"
-          />
-        )}
-        {/* Deliver free text verbatim as a tool result; composer slash commands and autocomplete do not apply. */}
-        {multiline ? (
-          <ImeTextarea
-            ref={inputRef}
-            dir="auto"
-            data-native-chat-answer-field
-            data-native-chat-dock-content
-            data-native-chat-prompt-card-focus-target={takesFocus || undefined}
-            disabled={disabled}
-            value={value}
-            onChange={(e) => take(e.target)}
-            onClick={onPointerChoose}
-            onPaste={attach?.paste}
-            onKeyDown={(e) => {
-              const mod = isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
-              if (e.key === 'Enter' && mod && !e.altKey && !e.shiftKey) {
+        {/* The attach button is taller than one line; a taller answer stays level with the top. */}
+        <div className="flex min-w-0 flex-1 items-start gap-3 self-center">
+          {compact ? null : (
+            <Pencil
+              aria-hidden="true"
+              data-native-chat-question-pencil
+              className="mx-0.5 mt-0.5 size-4 shrink-0 text-muted-foreground"
+            />
+          )}
+          {/* Deliver free text verbatim as a tool result; composer slash commands and autocomplete do not apply. */}
+          {multiline ? (
+            <ImeTextarea
+              ref={inputRef}
+              dir="auto"
+              data-native-chat-answer-field
+              data-native-chat-dock-content
+              data-native-chat-prompt-card-focus-target={takesFocus || undefined}
+              disabled={disabled}
+              value={value}
+              onChange={(e) => take(e.target)}
+              onClick={onPointerChoose}
+              onPaste={attach?.paste}
+              onKeyDown={(e) => {
+                const mod = isMacPlatform() ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey
+                if (e.key === 'Enter' && mod && !e.altKey && !e.shiftKey) {
+                  e.preventDefault()
+                  if (!e.repeat) {
+                    onEnter()
+                  }
+                }
+              }}
+              placeholder={placeholder}
+              className={cn(
+                'min-h-16 min-w-0 flex-1 resize-none bg-transparent [field-sizing:content] text-sm text-foreground outline-none disabled:cursor-default disabled:opacity-50',
+                placeholderTone,
+                pinnedCap
+              )}
+            />
+          ) : (
+            <ImeTextarea
+              ref={inputRef}
+              dir="auto"
+              rows={1}
+              data-native-chat-answer-field
+              data-native-chat-dock-content
+              data-native-chat-prompt-card-focus-target={takesFocus || undefined}
+              disabled={disabled}
+              value={value}
+              onChange={(e) => take(e.target)}
+              // Select typed text on click; tabbing toward Submit must not replace a picked option.
+              onClick={onPointerChoose}
+              onPaste={attach?.paste}
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') {
+                  return
+                }
+                // Plain Enter submits here whatever the send shortcut is.
+                const addsLine =
+                  !singleLine &&
+                  (e.shiftKey || e.altKey) &&
+                  nativeChatEnterAction(e, sendShortcut, isMacPlatform()) === 'newline'
+                if (addsLine && !e.altKey) {
+                  return
+                }
                 e.preventDefault()
+                if (addsLine) {
+                  // A text area does not break the line on Alt+Enter on every platform.
+                  e.currentTarget.ownerDocument.execCommand('insertText', false, '\n')
+                  return
+                }
+                // A held Enter would answer each following no-option step in turn.
                 if (!e.repeat) {
                   onEnter()
                 }
-              }
-            }}
-            placeholder={placeholder}
-            className={cn(
-              'min-h-16 min-w-0 flex-1 resize-none bg-transparent [field-sizing:content] text-sm text-foreground outline-none disabled:cursor-default disabled:opacity-50',
-              placeholderTone,
-              pinnedCap
-            )}
-          />
-        ) : (
-          <ImeTextarea
-            ref={inputRef}
-            dir="auto"
-            rows={1}
-            data-native-chat-answer-field
-            data-native-chat-dock-content
-            data-native-chat-prompt-card-focus-target={takesFocus || undefined}
-            disabled={disabled}
-            value={value}
-            onChange={(e) => take(e.target)}
-            // Select typed text on click; tabbing toward Submit must not replace a picked option.
-            onClick={onPointerChoose}
-            onPaste={attach?.paste}
-            onKeyDown={(e) => {
-              if (e.key !== 'Enter') {
-                return
-              }
-              // Plain Enter submits here whatever the send shortcut is.
-              const addsLine =
-                !singleLine &&
-                (e.shiftKey || e.altKey) &&
-                nativeChatEnterAction(e, sendShortcut, isMacPlatform()) === 'newline'
-              if (addsLine && !e.altKey) {
-                return
-              }
-              e.preventDefault()
-              if (addsLine) {
-                // A text area does not break the line on Alt+Enter on every platform.
-                e.currentTarget.ownerDocument.execCommand('insertText', false, '\n')
-                return
-              }
-              // A held Enter would answer each following no-option step in turn.
-              if (!e.repeat) {
-                onEnter()
-              }
-            }}
-            placeholder={placeholder}
-            className={cn(
-              'min-h-[1lh] min-w-0 flex-1 resize-none bg-transparent text-sm outline-none [field-sizing:content] disabled:cursor-default disabled:opacity-50',
-              placeholderTone,
-              pinnedCap,
-              chosen || !value ? 'text-foreground' : 'text-muted-foreground'
-            )}
-          />
-        )}
+              }}
+              placeholder={placeholder}
+              className={cn(
+                'min-h-[1lh] min-w-0 flex-1 resize-none bg-transparent text-sm outline-none [field-sizing:content] disabled:cursor-default disabled:opacity-50',
+                placeholderTone,
+                pinnedCap,
+                chosen || !value ? 'text-foreground' : 'text-muted-foreground'
+              )}
+            />
+          )}
+        </div>
         {attach ? (
           <NativeChatQuestionAttachButton
             disabled={disabled}
