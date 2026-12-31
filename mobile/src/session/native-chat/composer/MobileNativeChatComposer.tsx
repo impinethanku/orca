@@ -282,12 +282,15 @@ export function MobileNativeChatComposer({
   // A compaction clears the warning mid-read: keep its room until the composer's focus, idleness or chat changes.
   const use = `${idle}:${focused}:${draftScopeKey}`
   const [warnedUse, setWarnedUse] = useState<string | null>(null)
-  const keepsContextLine =
-    mobileNativeChatContextNearLimit(modes.context.usage) || warnedUse === use
+  const warns = mobileNativeChatContextNearLimit(modes.context.usage)
+  const keepsContextLine = warns || warnedUse === use
   if (warnedUse !== (keepsContextLine ? use : null)) {
     setWarnedUse(keepsContextLine ? use : null)
   }
   const collapsed = idle && !keepsContextLine
+  const contextLine = keepsContextLine && <MobileNativeChatContextLimitLine {...modes.context} />
+  // The empty room goes under the placeholder, but stays above text in progress so it never moves.
+  const roomBelow = idle && !warns
   const collapse = useMobileNativeChatComposerCollapse(collapsed)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
@@ -334,7 +337,7 @@ export function MobileNativeChatComposer({
             style={[styles.barContent, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
           >
-            {keepsContextLine ? <MobileNativeChatContextLimitLine {...modes.context} /> : null}
+            {roomBelow ? null : contextLine}
             {collapsed || !draftUnsaved ? null : <MobileNativeChatDraftUnsavedLine />}
             <MobileNativeChatComposerAttachments
               {...{ images: attachments, files, imageSource }}
@@ -379,6 +382,7 @@ export function MobileNativeChatComposer({
                 editable={editable}
               />
             </Animated.View>
+            {roomBelow ? contextLine : null}
             <View
               style={[inputStyles.actionRow, collapsed && styles.pillActionRow]}
               testID="native-chat-composer-actions"
