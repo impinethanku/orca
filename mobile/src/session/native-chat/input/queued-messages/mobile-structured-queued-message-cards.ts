@@ -139,10 +139,7 @@ export function mobileQueuedMessageCards(
   } = {}
 ): MobileQueuedMessageCard[] {
   return [
-    ...projectQueuedMessageCards(queuedMessages, submissions, {
-      ...facts,
-      steersInTranscript: true
-    }),
+    ...projectQueuedMessageCards(queuedMessages, submissions, facts),
     ...sendingQueuedMessageCards(facts.sending ?? [], facts.chatAgent)
   ].map((card) => ({
     ...card,

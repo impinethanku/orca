@@ -354,7 +354,9 @@ export function MobileNativeChatQueuedMessages({
                 <DragReorderList
                   items={cards}
                   itemKey={(card) => card.messageId}
-                  isMoveDisabled={(card) => busyIds.has(MOVE_KEY) || busyIds.has(card.messageId)}
+                  isMoveDisabled={(card) =>
+                    card.hold === 'sending' || busyIds.has(MOVE_KEY) || busyIds.has(card.messageId)
+                  }
                   rowPresentation="plain"
                   liftFromRow
                   renderRow={(card, handle) => renderRow(card, reveal, show, handle)}

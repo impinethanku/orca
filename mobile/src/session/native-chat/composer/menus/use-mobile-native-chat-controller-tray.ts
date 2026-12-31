@@ -18,7 +18,7 @@ export function useMobileNativeChatControllerTray(
   const limitPassed = useUsageLimitTimePassed(limitedUntil, true)
   return useMobileNativeChatComposerTray({
     queued: {
-      cards: queued.cards,
+      cards: queued.drawnCards,
       onSend: queued.send,
       sendAll: queued.sendAll,
       onDelete: queued.delete,

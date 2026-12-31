@@ -382,7 +382,7 @@ export function useMobileStructuredSends(args: {
     const shown = loaded ? sends : sends.filter((send) => send.queuedAt !== null)
     const outside = pendingSendsOutsideQueuedCards(shown, [...onRecord.cards], sendsWait)
     return {
-      optimistic: steering.length > 0 ? [...outside, ...steering] : outside,
+      optimistic: [...outside, ...steering],
       queueing: shown.filter(
         (send) => !outside.includes(send) && !onRecord.has(send.clientMessageId)
       )

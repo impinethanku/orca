@@ -17,7 +17,10 @@ import type {
   AgentSessionQueuePause
 } from '#shared/agent-session/requests/agent-session-queued-message-wire'
 import type { StructuredAgentSessionOptimisticMessage } from '#shared/agent-session/view/structured-agent-session-message-projection'
-import { queuedMessagesQueuePause } from '#shared/agent-session/view/structured-agent-session-queued-cards'
+import {
+  queuedMessagesQueuePause,
+  queuedMessageSteersIn
+} from '#shared/agent-session/view/structured-agent-session-queued-cards'
 import { createWaitingAgentMailRows } from '#shared/agent-session/view/structured-agent-session-waiting-agent-mail'
 import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import {
@@ -49,6 +52,8 @@ export type MobileQueuedMessageEdit = (messageId: string, onCopied?: () => void)
 export type MobileStructuredQueuedMessageControls = {
   /** Every message the host holds, other agents' waiting mail included, in queue order. */
   cards: MobileQueuedMessageCard[]
+  /** The cards the queue draws: a steer on its way into the running turn is in the transcript. */
+  drawnCards: MobileQueuedMessageCard[]
   send: (messageId: string) => Promise<boolean>
   sendAll?: QueueBatchControl
   delete: (messageId: string) => Promise<boolean>
@@ -304,8 +309,19 @@ export function useMobileStructuredQueuedMessageControls(args: {
     [allCards]
   )
 
+  const cards = useQueuedCommandStop(args, allCards)
+  const drawnCards = useMemo(() => {
+    const steering = new Set(
+      (queuedMessages ?? [])
+        .filter((message) => queuedMessageSteersIn(message, { agentWorking, queuePaused }))
+        .map((message) => message.messageId)
+    )
+    return cards.filter((card) => !steering.has(card.messageId))
+  }, [agentWorking, cards, queuePaused, queuedMessages])
+
   return {
-    cards: useQueuedCommandStop(args, allCards),
+    cards,
+    drawnCards,
     send,
     sendAll,
     delete: deleteDraft,
