@@ -11,7 +11,7 @@ import {
   useMobileComposerFocus
 } from './drafts/mobile-native-chat-draft-inputs'
 import { MobileNativeChatComposerAllocation } from './field/MobileNativeChatComposerAllocation'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Keyboard, View, type HostInstance, type TextInputInstance } from 'react-native'
 import Animated from 'react-native-reanimated'
 import { useMobileTranslation } from '../../../i18n/use-mobile-translation'
@@ -277,13 +277,17 @@ export function MobileNativeChatComposer({
     !micLive &&
     suggestions.length === 0
   // Idle and empty, the composer is one pill; focus, a draft, an attachment, an open picker or a context warning keeps it whole.
-  const collapsed =
-    composerIdle &&
-    !focused &&
-    !dictationFailed &&
-    !draftUnsaved &&
-    pickerState[0] == null &&
-    !mobileNativeChatContextNearLimit(modes.context.usage)
+  const idle =
+    composerIdle && !focused && !dictationFailed && !draftUnsaved && pickerState[0] == null
+  // A compaction clears the warning mid-read: keep its room until the composer is next used or left.
+  const use = `${idle}:${draftScopeKey}`
+  const [warnedUse, setWarnedUse] = useState<string | null>(null)
+  const keepsContextLine =
+    mobileNativeChatContextNearLimit(modes.context.usage) || warnedUse === use
+  if (warnedUse !== (keepsContextLine ? use : null)) {
+    setWarnedUse(keepsContextLine ? use : null)
+  }
+  const collapsed = idle && !keepsContextLine
   const collapse = useMobileNativeChatComposerCollapse(collapsed)
   const fieldPlaceholder =
     goal.placeholder ?? placeholder ?? t('chat.composer.askAnything', 'Ask anything')
@@ -330,7 +334,7 @@ export function MobileNativeChatComposer({
             style={[styles.barContent, collapsed && styles.barContentPill]}
             onLayout={collapse.onContentLayout}
           >
-            {collapsed ? null : <MobileNativeChatContextLimitLine {...modes.context} />}
+            {keepsContextLine ? <MobileNativeChatContextLimitLine {...modes.context} /> : null}
             {collapsed || !draftUnsaved ? null : <MobileNativeChatDraftUnsavedLine />}
             <MobileNativeChatComposerAttachments
               {...{ images: attachments, files, imageSource }}

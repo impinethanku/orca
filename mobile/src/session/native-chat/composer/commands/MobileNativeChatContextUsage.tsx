@@ -110,12 +110,17 @@ export function MobileNativeChatContextRingButton({
 export const MobileNativeChatContextLimitLine = memo(function MobileNativeChatContextLimitLine({
   usage,
   onCompact
-}: MobileNativeChatContext): React.JSX.Element | null {
+}: MobileNativeChatContext): React.JSX.Element {
   const styles = useThemedStyles(stylesSheet)
   const colors = useMobileColors()
   const t = useMobileTranslation()
   if (!usage || !mobileNativeChatContextNearLimit(usage)) {
-    return null
+    // Its empty room, one line tall at any text size.
+    return (
+      <View style={styles.line} aria-hidden>
+        <Text style={styles.lineText}>{'\u200b'}</Text>
+      </View>
+    )
   }
   const { filled } = contextUsageRingReadout(usage)
   const tint = contextTint(usage.percentage, colors)
