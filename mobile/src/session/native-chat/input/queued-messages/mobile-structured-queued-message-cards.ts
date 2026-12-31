@@ -16,8 +16,8 @@ import {
   QUEUED_MESSAGE_PAUSED_SEND_FAILED,
   type AgentSessionQueuedMessage
 } from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
-import type { StructuredAgentSessionOptimisticMessage } from '../../../../../../src/shared/agent-session/view/structured-agent-session-message-projection'
-import { sendingQueuedMessageCards } from '../../../../../../src/shared/agent-session/view/structured-agent-session-pending-placement'
+import type { StructuredAgentSessionOptimisticMessage } from '#shared/agent-session/view/structured-agent-session-message-projection'
+import { sendingQueuedMessageCards } from '#shared/agent-session/view/structured-agent-session-pending-placement'
 import {
   projectQueuedMessageCards,
   queuedMessageCardLine,

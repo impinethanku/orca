@@ -6,7 +6,7 @@ import type { StructuredAgentSessionOptimisticMessage } from '../../../../../../
 import {
   pendingSendsOutsideQueuedCards,
   steeringQueuedMessageEchoes
-} from '../../../../../../src/shared/agent-session/view/structured-agent-session-pending-placement'
+} from '#shared/agent-session/view/structured-agent-session-pending-placement'
 import {
   structuredAgentSessionReadCoversSend,
   structuredAgentSessionSettledSends
