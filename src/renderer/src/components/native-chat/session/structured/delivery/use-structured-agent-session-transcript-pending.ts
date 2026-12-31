@@ -5,7 +5,7 @@ import type { StructuredAgentSessionOptimisticMessage } from '#shared/agent-sess
 import {
   pendingSendsOutsideQueuedCards,
   steeringQueuedMessageEchoes
-} from '../../../queue/structured-agent-session-sending-queued-cards'
+} from '#shared/agent-session/view/structured-agent-session-pending-placement'
 import type { StructuredAgentSessionPendingSend } from '@/lib/agent-session/messaging/structured-agent-session-pending-sends'
 
 /** The sends the transcript draws before the host records them: queued ones stay in their cards, and

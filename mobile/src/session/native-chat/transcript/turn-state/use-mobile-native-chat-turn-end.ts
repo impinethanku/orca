@@ -48,11 +48,13 @@ export function useMobileNativeChatTurnEnd({
   const live = running ?? (settled ? undefined : turn.live)
   if (turn !== stored || turn.working !== isWorking || turn.live !== live) {
     const ended = settled || (turn.working && !isWorking)
+    // A steered message's turn opening moves the reply above it, so the rows slide as at an end.
+    const opened = live !== undefined && live !== turn.live
     turn = {
       scopeKey,
       working: isWorking,
       live,
-      ends: turn.ends + (ended ? 1 : 0),
+      ends: turn.ends + (ended || opened ? 1 : 0),
       keptOpen:
         settled && readerAway && turn.live !== undefined
           ? new Set(turn.keptOpen).add(turn.live)

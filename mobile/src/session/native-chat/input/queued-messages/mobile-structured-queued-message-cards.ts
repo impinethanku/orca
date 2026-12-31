@@ -16,6 +16,8 @@ import {
   QUEUED_MESSAGE_PAUSED_SEND_FAILED,
   type AgentSessionQueuedMessage
 } from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
+import type { StructuredAgentSessionOptimisticMessage } from '../../../../../../src/shared/agent-session/view/structured-agent-session-message-projection'
+import { sendingQueuedMessageCards } from '../../../../../../src/shared/agent-session/view/structured-agent-session-pending-placement'
 import {
   projectQueuedMessageCards,
   queuedMessageCardLine,
@@ -83,7 +85,6 @@ function queuedMessageCardCaption(
             "Couldn't send — tap Send to retry once the agent finishes"
           )
         : t('chat.offlineQueue.failed', "Couldn't send — tap Send to retry")
-    // The phone draws no card for a send still on its way.
     case 'sending':
       return null
     case 'turn':
@@ -130,13 +131,20 @@ export function mobileQueuedMessageCards(
     chatAgent?: string
     nextWhileMonitoring?: string | null
     queuePaused?: boolean
+    sending?: readonly StructuredAgentSessionOptimisticMessage[]
     agentName?: string
     statedFailures?: readonly AgentSessionFailureFact[]
     /** The chat's computer's shared update line, so a returned card's update notice names it. */
     hostUpdate?: string
   } = {}
 ): MobileQueuedMessageCard[] {
-  return projectQueuedMessageCards(queuedMessages, submissions, facts).map((card) => ({
+  return [
+    ...projectQueuedMessageCards(queuedMessages, submissions, {
+      ...facts,
+      steersInTranscript: true
+    }),
+    ...sendingQueuedMessageCards(facts.sending ?? [], facts.chatAgent)
+  ].map((card) => ({
     ...card,
     ...queuedMessageCardWords(card, t),
     needsAttention: queuedMessageCardNeedsAttention(card),

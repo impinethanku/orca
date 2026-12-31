@@ -24,9 +24,9 @@ import {
   deleteQueuedMessageCard,
   pendingQueueSendsOnTheirWay,
   queuedCommandStop,
-  sendQueuedMessageCard,
-  sendingQueuedMessageCards
+  sendQueuedMessageCard
 } from './structured-agent-session-sending-queued-cards'
+import { sendingQueuedMessageCards } from '#shared/agent-session/view/structured-agent-session-pending-placement'
 import type {
   AdmitStructuredAgentSessionAction,
   CaptureStructuredAgentSessionPresentation,

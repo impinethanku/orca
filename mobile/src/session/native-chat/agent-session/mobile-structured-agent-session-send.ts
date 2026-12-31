@@ -87,7 +87,7 @@ export async function sendMobileStructuredAgentSessionMessage(input: {
   if (outcome.error !== null) {
     input.onError(outcome.error)
   }
-  if (outcome.outcome === 'accepted' && result.status === 'accepted') {
+  if (result.status === 'accepted' && outcome.outcome !== 'rejected') {
     input.onAccepted?.(result.cursor)
   }
   return outcome.outcome

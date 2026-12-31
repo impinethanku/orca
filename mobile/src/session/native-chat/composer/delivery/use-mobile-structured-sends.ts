@@ -4,6 +4,10 @@ import type { AgentJournalSubmission } from '../../../../../../src/shared/agent-
 import { agentJournalSubmissionKey } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-item-key'
 import type { StructuredAgentSessionOptimisticMessage } from '../../../../../../src/shared/agent-session/view/structured-agent-session-message-projection'
 import {
+  pendingSendsOutsideQueuedCards,
+  steeringQueuedMessageEchoes
+} from '../../../../../../src/shared/agent-session/view/structured-agent-session-pending-placement'
+import {
   structuredAgentSessionReadCoversSend,
   structuredAgentSessionSettledSends
 } from '../../../../../../src/shared/agent-session/requests/structured-agent-session-send-settlement'
@@ -32,7 +36,9 @@ import {
 import { prepareMobileStructuredSendBody } from './mobile-structured-send-body'
 // Ordinary in-memory input outlives its request; exact host IDs retire it, and a lost reply hands it back at the deadline.
 
-type MobileStructuredSend = StructuredAgentSessionOptimisticMessage
+type MobileStructuredSend = StructuredAgentSessionOptimisticMessage & {
+  delivery?: 'queue-if-active'
+}
 
 const NO_SENDS: readonly MobileStructuredSend[] = []
 const NO_IMAGE_PREVIEWS: Record<string, string[]> = {}
@@ -46,9 +52,12 @@ function settleRecordedSend(id: string): void {
 }
 
 export type MobileStructuredSends = {
+  /** Drawn in the transcript. */
   optimistic: readonly StructuredAgentSessionOptimisticMessage[]
+  /** Drawn in the queue, as the host will hold them. */
+  queueing: readonly StructuredAgentSessionOptimisticMessage[]
   imagePreviewsByMessageId: Record<string, string[]>
-  accept: (send: StructuredAgentSessionOptimisticMessage, images?: string[]) => void
+  accept: (send: MobileStructuredSend, images?: string[]) => void
   acknowledge: (clientMessageId: string, cursor?: AgentJournalCursor) => void
   reject: (clientMessageId: string) => void
   holdUnconfirmed: (clientMessageId: string, onUnconfirmed: () => void) => void
@@ -65,11 +74,16 @@ export function useMobileStructuredSends(args: {
   cursor?: AgentJournalCursor | null
   submissions: readonly AgentJournalSubmission[]
   queuedMessages: readonly AgentSessionQueuedMessage[] | null
+  /** A new send waits: a turn runs, or the host holds a next card. */
+  sendsWait: boolean
+  agentWorking: boolean
+  queuePaused: boolean
   onSendError: MobileNativeChatSendErrorReporter
   /** Asks the host whether it recorded a send; null where only the loaded pages can say. */
   confirmRecorded?: ((clientMessageId: string) => Promise<boolean> | null) | null
 }): MobileStructuredSends {
   const { confirmRecorded = null, connected = true, cursor, onSendError } = args
+  const { agentWorking, queuePaused, sendsWait } = args
   const { queuedMessages, sessionId = null, sessionKey, submissions } = args
   const [sendsBySession, setSendsBySession] = useState<
     Record<string, readonly MobileStructuredSend[]>
@@ -129,7 +143,7 @@ export function useMobileStructuredSends(args: {
     [sessionKey]
   )
   const accept = useCallback(
-    (send: StructuredAgentSessionOptimisticMessage, images?: string[]) => {
+    (send: MobileStructuredSend, images?: string[]) => {
       keep(send)
       if (images?.length) {
         // Use the host’s row id so attached photos survive acceptance or failure.
@@ -177,7 +191,7 @@ export function useMobileStructuredSends(args: {
       submissions,
       (queuedMessages ?? []).map((message) => message.messageId)
     )
-    return { has: (id: string) => cards.has(id) || recorded.has(id) }
+    return { cards, has: (id: string) => cards.has(id) || recorded.has(id) }
   }, [queuedMessages, submissions])
   const recorded = useCallback(
     (ids: readonly string[]): Set<string> => new Set(ids.filter(onRecord.has)),
@@ -324,6 +338,18 @@ export function useMobileStructuredSends(args: {
   ])
 
   const sends = sendsBySession[sessionKey] ?? NO_SENDS
+  const steering = useMemo(
+    () =>
+      steeringQueuedMessageEchoes(queuedMessages, submissions, sends, {
+        agentWorking,
+        queuePaused
+      }).map((echo) => ({
+        // This phone's own send keeps its place; the host's card names none.
+        ...sends.find((send) => send.clientMessageId === echo.clientMessageId),
+        ...echo
+      })),
+    [agentWorking, queuedMessages, queuePaused, sends, submissions]
+  )
   useEffect(() => {
     const held = [...holds.keys(), ...asking]
     if (sends.length === 0 && held.length === 0) {
@@ -344,18 +370,27 @@ export function useMobileStructuredSends(args: {
     for (const id of mobileNativeChatInFlightSendIds(settled)) {
       settleRecordedSend(id)
     }
+    for (const echo of steering) {
+      settled.delete(echo.clientMessageId)
+    }
     forget(settled)
-  }, [asking, cursor, forget, holds, noteEchoes, recorded, sends, settle])
+  }, [asking, cursor, forget, holds, noteEchoes, recorded, sends, settle, steering])
 
   // A saved send, which has no date, shows with its chat: alone it would hide that the chat is loading or failed to.
   const loaded = cursor != null
-  const optimistic = useMemo(
-    () => (loaded ? sends : sends.filter((send) => send.queuedAt !== null)),
-    [loaded, sends]
-  )
+  const placed = useMemo(() => {
+    const shown = loaded ? sends : sends.filter((send) => send.queuedAt !== null)
+    const outside = pendingSendsOutsideQueuedCards(shown, [...onRecord.cards], sendsWait)
+    return {
+      optimistic: steering.length > 0 ? [...outside, ...steering] : outside,
+      queueing: shown.filter(
+        (send) => !outside.includes(send) && !onRecord.has(send.clientMessageId)
+      )
+    }
+  }, [loaded, onRecord, sends, sendsWait, steering])
 
   return {
-    optimistic,
+    ...placed,
     imagePreviewsByMessageId: imagePreviewsBySession[sessionKey] ?? NO_IMAGE_PREVIEWS,
     accept,
     acknowledge,

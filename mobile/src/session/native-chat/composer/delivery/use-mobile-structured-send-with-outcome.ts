@@ -324,6 +324,7 @@ export function useMobileStructuredSendWithOutcome(args: {
         clientMessageId: intent?.clientMessageId ?? structuredSessionOperationId(),
         body,
         queuedAt: Date.now(),
+        delivery: sendControl.delivery,
         options: sendControl.options,
         selection: sendControl.selection,
         afterSequence: stateRef.current.cursor?.sequence,
@@ -348,7 +349,7 @@ export function useMobileStructuredSendWithOutcome(args: {
         onError: onSendError,
         hostUpdate
       })
-      if (outcome === 'rejected' || outcome === 'queued') {
+      if (outcome === 'rejected') {
         reject(send.clientMessageId)
       } else if (outcome === 'unknown') {
         holdUnconfirmed(send.clientMessageId, () => onSendError(sendCopy.unconfirmedSendMessage()))

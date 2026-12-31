@@ -376,6 +376,10 @@ export function createMobileNativeChatSendPin<S extends MobileNativeChatPinScrol
     answered: (messageId) => {
       // A card and a typed send can settle out of order before the jump draws either row.
       expireExpectation()
+      if (expected && messageId && !deps.latest().rows.some((row) => row.id === messageId)) {
+        // It waits in the queue: its row comes with its turn, not with this press.
+        expected = null
+      }
       if (expected && messageId) {
         expected.settledIds ??= new Map()
         expected.settledIds.set(messageId, expected.at)

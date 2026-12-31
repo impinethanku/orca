@@ -107,18 +107,23 @@ export function useMobileStructuredAgentSession(
   // The read starts a commit after the chat shows, which is part of the same wait.
   const status = online && state.status === 'idle' ? 'loading' : state.status
 
+  const isWorking = mobileStructuredAgentSessionWorking(state)
+  // A new send also waits behind a queued one the host holds.
+  const sendsWait = isWorking || state.nextQueuedMessageId != null
   const sends = useMobileStructuredSends({
     ...common,
     cursor: state.cursor,
     submissions: state.submissions,
     queuedMessages,
+    sendsWait,
+    agentWorking: isWorking,
+    queuePaused: sessionState.queuePause !== null,
     confirmRecorded: useMobileStructuredSendRecorded(client, sessionId, hostSupport)
   })
   const optimistic = sends.optimistic
   const transcript = useMobileStructuredTranscript(effectiveAgent, state, optimistic, sessionKey)
   const { clearing, transcriptItems, messages, receipts } = transcript
   const timing = useMobileStructuredAgentTurnTiming({ ...state, items: transcriptItems }, turnId)
-  const isWorking = mobileStructuredAgentSessionWorking(state)
   const backgroundTasks = useMobileStructuredBackgroundTasks({
     sessionKey,
     state,
@@ -131,8 +136,6 @@ export function useMobileStructuredAgentSession(
     isWorking,
     isMonitoring: backgroundTasks.view.isMonitoring
   })
-  // A new send also waits behind a queued one the host holds.
-  const sendsWait = isWorking || state.nextQueuedMessageId != null
   const harnessSwitchBase = useMobileStructuredHarnessSwitch({
     ...args,
     sessionKey,
@@ -230,6 +233,7 @@ export function useMobileStructuredAgentSession(
     batchPromptOpen: approvalPrompt !== null || questionPrompt !== null,
     batchStopping: turnIndicator.stopping,
     queuedMessages,
+    sending: sends.queueing,
     queuePause: sessionState.queuePause,
     submissions: state.submissions,
     agentWorking: isWorking,

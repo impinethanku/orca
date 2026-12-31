@@ -16,6 +16,7 @@ import type {
   AgentSessionQueuedMessage,
   AgentSessionQueuePause
 } from '#shared/agent-session/requests/agent-session-queued-message-wire'
+import type { StructuredAgentSessionOptimisticMessage } from '#shared/agent-session/view/structured-agent-session-message-projection'
 import { queuedMessagesQueuePause } from '#shared/agent-session/view/structured-agent-session-queued-cards'
 import { createWaitingAgentMailRows } from '#shared/agent-session/view/structured-agent-session-waiting-agent-mail'
 import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
@@ -94,6 +95,8 @@ export function useMobileStructuredQueuedMessageControls(args: {
   batchPromptOpen?: boolean
   batchStopping?: boolean
   queuedMessages: readonly AgentSessionQueuedMessage[] | null
+  /** This phone's sends that wait in the queue, until the host's card. */
+  sending?: readonly StructuredAgentSessionOptimisticMessage[]
   queuePause: AgentSessionQueuePause | null
   submissions: readonly AgentJournalSubmission[]
   agentWorking?: boolean
@@ -106,7 +109,7 @@ export function useMobileStructuredQueuedMessageControls(args: {
 }): MobileStructuredQueuedMessageControls {
   const t = useMobileTranslation()
   const { appendComposerText, mutate, onActionResolved, onSendError } = args
-  const { agentWorking = false, queuePause, sessionKey, submissions } = args
+  const { agentWorking = false, queuePause, sending, sessionKey, submissions } = args
   const queueSource = useMemo(() => createQueueBatchCardSource(), [])
   const queuedMessages = queueSource(args.queuedMessages)
   const queuePaused = queuePause !== null
@@ -127,19 +130,21 @@ export function useMobileStructuredQueuedMessageControls(args: {
       chatAgent: args.chatAgent,
       nextWhileMonitoring: args.nextWhileMonitoring,
       queuePaused,
+      sending,
       agentName: args.agentName,
       statedFailures,
       hostUpdate
     })
     // Preview changes display order; published membership and current handoff visibility stay intact.
     const visibleById = new Map(visibleCards.map((card) => [card.messageId, card]))
-    return (orderedMessages ?? []).flatMap((message) => {
+    const held = (orderedMessages ?? []).flatMap((message) => {
       const card = visibleById.get(message.messageId)
       if (!card) {
         return []
       }
       return message.limitHeld ? { ...card, limitHeld: true as const } : card
     })
+    return [...held, ...visibleCards.filter((card) => card.hold === 'sending')]
   }, [
     agentWorking,
     args.agentName,
@@ -150,6 +155,7 @@ export function useMobileStructuredQueuedMessageControls(args: {
     orderedMessages,
     queuePaused,
     queuedMessages,
+    sending,
     submissions,
     t
   ])
