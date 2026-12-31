@@ -280,7 +280,7 @@ export function MobileNativeChatComposer({
   const idle =
     composerIdle && !focused && !dictationFailed && !draftUnsaved && pickerState[0] == null
   // A compaction clears the warning mid-read: keep its room until the composer is next used or left.
-  const use = `${idle}:${draftScopeKey}`
+  const use = `${idle}:${focused}:${draftScopeKey}`
   const [warnedUse, setWarnedUse] = useState<string | null>(null)
   const keepsContextLine =
     mobileNativeChatContextNearLimit(modes.context.usage) || warnedUse === use
