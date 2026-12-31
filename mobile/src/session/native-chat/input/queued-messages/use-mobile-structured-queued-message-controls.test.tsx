@@ -246,6 +246,9 @@ it('refuses a live batch without building or sending when an unconfirmed send is
       sessionId: args.sessionId,
       submissions: args.submissions,
       queuedMessages: args.queuedMessages,
+      sendsWait: true,
+      agentWorking: true,
+      queuePaused: false,
       onSendError: args.onSendError
     })
     queued = useMobileStructuredQueuedMessageControls({

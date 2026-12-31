@@ -46,6 +46,9 @@ const base: Args = {
   sessionId: 'chat-a',
   submissions: [],
   queuedMessages: null,
+  sendsWait: false,
+  agentWorking: false,
+  queuePaused: false,
   onSendError: () => {}
 }
 // The host holds the send as a queued card: its record has arrived.

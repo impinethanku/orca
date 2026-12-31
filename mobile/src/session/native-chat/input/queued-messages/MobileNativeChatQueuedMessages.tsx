@@ -74,7 +74,9 @@ export function mobileNativeChatChordHeadId(
   const steers = !steerHeld && (offersChoice || !agentWorking)
   const head =
     cards && steers ? headSendableQueuedMessageCard(cards, agentWorking, steerInterrupts) : null
-  return head && editor?.messageId !== head.messageId ? head.messageId : null
+  return head && head.hold !== 'sending' && editor?.messageId !== head.messageId
+    ? head.messageId
+    : null
 }
 
 export type MobileNativeChatQueuedMessagesProps = {
@@ -355,7 +357,9 @@ export function MobileNativeChatQueuedMessages({
                   items={cards}
                   itemKey={(card) => card.messageId}
                   isMoveDisabled={(card) =>
-                    card.hold === 'sending' || busyIds.has(MOVE_KEY) || busyIds.has(card.messageId)
+                    cards.at(-1)?.hold === 'sending' ||
+                    busyIds.has(MOVE_KEY) ||
+                    busyIds.has(card.messageId)
                   }
                   rowPresentation="plain"
                   liftFromRow

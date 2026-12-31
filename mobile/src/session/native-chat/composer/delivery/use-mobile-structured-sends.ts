@@ -100,6 +100,8 @@ export function useMobileStructuredSends(args: {
   const [holds] = useState(createUnconfirmedSendDeadlines<string>)
   // Expired holds whose host lookup is out: a row arriving meanwhile still settles them.
   const [asking] = useState(() => new Set<string>())
+  // Sends kept in the transcript for the host's card: they go when it does.
+  const [heldForCard] = useState(() => new Set<string>())
   // Every held or still-asked send, so the chat's other controls can wait on it.
   const { hold, settle, resolve, noteEchoes, replied, hasChat, unconfirmed } =
     useMobileUnresolvedSends(sessionKey, holds)
@@ -357,7 +359,10 @@ export function useMobileStructuredSends(args: {
     }
     const settled = recorded([...sends.map((send) => send.clientMessageId), ...held])
     for (const send of sends) {
-      if (structuredAgentSessionReadCoversSend(cursor, send.recordedCursor)) {
+      if (
+        heldForCard.has(send.clientMessageId) ||
+        structuredAgentSessionReadCoversSend(cursor, send.recordedCursor)
+      ) {
         settled.add(send.clientMessageId)
       }
     }
@@ -372,9 +377,10 @@ export function useMobileStructuredSends(args: {
     }
     for (const echo of steering) {
       settled.delete(echo.clientMessageId)
+      heldForCard.add(echo.clientMessageId)
     }
     forget(settled)
-  }, [asking, cursor, forget, holds, noteEchoes, recorded, sends, settle, steering])
+  }, [asking, cursor, forget, heldForCard, holds, noteEchoes, recorded, sends, settle, steering])
 
   // A saved send, which has no date, shows with its chat: alone it would hide that the chat is loading or failed to.
   const loaded = cursor != null
@@ -382,7 +388,7 @@ export function useMobileStructuredSends(args: {
     const shown = loaded ? sends : sends.filter((send) => send.queuedAt !== null)
     const outside = pendingSendsOutsideQueuedCards(shown, [...onRecord.cards], sendsWait)
     return {
-      optimistic: [...outside, ...steering],
+      optimistic: [...steering, ...outside],
       queueing: shown.filter(
         (send) => !outside.includes(send) && !onRecord.has(send.clientMessageId)
       )

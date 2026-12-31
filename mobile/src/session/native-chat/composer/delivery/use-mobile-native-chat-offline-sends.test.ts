@@ -76,6 +76,9 @@ describe('useMobileNativeChatOfflineQueue', () => {
         sessionId: 'session',
         submissions,
         queuedMessages: null,
+        sendsWait: false,
+        agentWorking: false,
+        queuePaused: false,
         onSendError: () => {},
         confirmRecorded
       })
